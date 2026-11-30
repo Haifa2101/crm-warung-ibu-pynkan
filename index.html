@@ -746,36 +746,55 @@
   <!-- MODAL 1: + CATAT TRANSAKSI TUNAI                                      -->
   <!-- ===================================================================== -->
   <div id="modal-transaksi" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-emerald-100 overflow-hidden animate-fade-up">
-      <div class="px-6 py-4 bg-emeraldDark text-white flex items-center justify-between">
+    <div class="bg-white w-full max-w-lg max-h-[90vh] rounded-2xl shadow-2xl border border-emerald-100 overflow-hidden animate-fade-up flex flex-col">
+      <div class="px-6 py-4 bg-emeraldDark text-white flex items-center justify-between shrink-0">
         <h3 class="font-bold text-base">+ Catat Transaksi Tunai</h3>
         <button type="button" class="close-modal text-white/80 hover:text-white text-xl leading-none cursor-pointer" data-target="modal-transaksi">&times;</button>
       </div>
-      <form id="form-transaksi" class="p-6 space-y-4">
+      <form id="form-transaksi" class="p-6 space-y-4 overflow-y-auto">
         <div>
           <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Pelanggan</label>
           <select id="trx-pelanggan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-emeraldBg text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMid">
             <!-- Diisi via JS -->
           </select>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Pilih Produk</label>
-          <select id="trx-produk" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-emeraldBg text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMid">
-            <!-- Diisi via JS -->
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
+
+        <div class="rounded-xl border border-emerald-100 bg-emeraldBg/50 p-4 space-y-3">
+          <p class="text-xs font-bold text-emeraldDark uppercase tracking-wide">Pilih Produk</p>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jumlah Beli</label>
-            <input type="number" id="trx-qty" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-emeraldBg text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMid" />
+            <label for="trx-produk" class="block text-xs font-medium text-slate-600 mb-1">Produk</label>
+            <select id="trx-produk" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMid">
+              <!-- Diisi via JS -->
+            </select>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Total Bayar Tunai</label>
-            <div id="trx-subtotal-preview" class="px-3.5 py-2.5 rounded-xl bg-emeraldSoft text-emeraldDark font-bold text-sm">
-              Rp 78.000
+          <div class="flex items-end gap-2">
+            <div class="flex-1">
+              <label for="trx-qty" class="block text-xs font-medium text-slate-600 mb-1">Jumlah Beli</label>
+              <input type="number" id="trx-qty" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emeraldMid" />
             </div>
+            <button type="button" id="btn-add-trx-item" class="px-4 py-2.5 rounded-xl bg-emeraldMid hover:bg-emeraldDark text-white text-xs font-semibold cursor-pointer whitespace-nowrap">+ Tambah</button>
+          </div>
+          <p class="text-[11px] text-slate-500">Tambahkan produk lain satu per satu. Produk yang sama akan digabung dalam daftar belanja.</p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold text-slate-700 uppercase">Daftar Belanja</h4>
+            <span id="trx-cart-count" class="text-[11px] text-slate-500">0 produk</span>
+          </div>
+          <div id="trx-cart-items" class="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+            <p class="p-4 text-xs text-slate-400 text-center">Belum ada produk yang ditambahkan.</p>
           </div>
         </div>
+
+        <div class="flex items-center justify-between gap-3 rounded-xl bg-emeraldSoft px-4 py-3">
+          <div>
+            <p class="text-xs font-semibold text-emeraldDark">Total Bayar Tunai</p>
+            <p class="text-[11px] text-emeraldDark/70">Total seluruh produk</p>
+          </div>
+          <div id="trx-subtotal-preview" class="text-lg font-bold text-emeraldDark">Rp 0</div>
+        </div>
+
         <div class="pt-2 flex justify-end gap-2">
           <button type="button" class="close-modal px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 cursor-pointer" data-target="modal-transaksi">Batal</button>
           <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldDark hover:bg-emeraldMid text-white text-xs font-semibold shadow-sm cursor-pointer">Simpan Transaksi</button>
@@ -1078,51 +1097,133 @@
         .join('');
     }
 
-    function updateTrxSubtotalPreview() {
-      const prdId = document.getElementById('trx-produk').value;
-      const qty = Math.max(1, parseInt(document.getElementById('trx-qty').value || '1', 10));
-      const prd = state.produk.find((p) => p.id === prdId);
-      const total = prd ? prd.harga * qty : 0;
+    // Keranjang sementara untuk satu nota transaksi (dapat berisi banyak produk).
+    let trxCart = [];
+
+    function renderTrxCart() {
+      const container = document.getElementById('trx-cart-items');
+      const total = trxCart.reduce((sum, item) => sum + item.harga * item.qty, 0);
       document.getElementById('trx-subtotal-preview').textContent = formatRupiah(total);
+      document.getElementById('trx-cart-count').textContent =
+        `${trxCart.length} jenis produk • ${trxCart.reduce((sum, item) => sum + item.qty, 0)} item`;
+
+      if (!trxCart.length) {
+        container.innerHTML = '<p class="p-4 text-xs text-slate-400 text-center">Belum ada produk yang ditambahkan.</p>';
+        return;
+      }
+
+      container.innerHTML = trxCart.map((item) => `
+        <div class="p-3 flex items-center gap-3">
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-semibold text-slate-800 truncate">${item.nama}</p>
+            <p class="text-[11px] text-slate-500">${formatRupiah(item.harga)} × ${item.qty}</p>
+          </div>
+          <p class="text-xs font-bold text-emeraldDark whitespace-nowrap">${formatRupiah(item.harga * item.qty)}</p>
+          <button type="button" data-remove-trx-item="${item.id}" class="text-rose-500 hover:text-rose-700 text-xs font-semibold px-2 py-1 rounded-lg hover:bg-rose-50" aria-label="Hapus ${item.nama}">Hapus</button>
+        </div>
+      `).join('');
+    }
+
+    function refreshTrxProductOptions() {
+      const selPrd = document.getElementById('trx-produk');
+      const previousValue = selPrd.value;
+      selPrd.innerHTML = state.produk
+        .map((p) => {
+          const inCart = trxCart.find((item) => item.id === p.id);
+          const available = p.stok - (inCart ? inCart.qty : 0);
+          return `<option value="${p.id}" ${available <= 0 ? 'disabled' : ''}>${p.nama} — ${formatRupiah(p.harga)} (Sisa: ${Math.max(0, available)})</option>`;
+        })
+        .join('');
+      if (state.produk.some((p) => p.id === previousValue && p.stok - (trxCart.find((item) => item.id === p.id)?.qty || 0) > 0)) {
+        selPrd.value = previousValue;
+      }
     }
 
     document.getElementById('btn-open-transaksi').addEventListener('click', () => {
-      // Populate dropdown pelanggan & produk
       const selPlg = document.getElementById('trx-pelanggan');
       selPlg.innerHTML =
         `<option value="">Pelanggan Umum (Tunai)</option>` +
         state.pelanggan.map((p) => `<option value="${p.id}">${p.nama} (${p.alamat})</option>`).join('');
 
-      const selPrd = document.getElementById('trx-produk');
-      selPrd.innerHTML = state.produk
-        .map((p) => `<option value="${p.id}">${p.nama} — ${formatRupiah(p.harga)} (Stok: ${p.stok})</option>`)
-        .join('');
-
+      trxCart = [];
       document.getElementById('trx-qty').value = 1;
-      updateTrxSubtotalPreview();
+      refreshTrxProductOptions();
+      renderTrxCart();
       openModal('modal-transaksi');
     });
 
-    document.getElementById('trx-produk').addEventListener('change', updateTrxSubtotalPreview);
-    document.getElementById('trx-qty').addEventListener('input', updateTrxSubtotalPreview);
-
-    document.getElementById('form-transaksi').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const plgId = document.getElementById('trx-pelanggan').value;
+    document.getElementById('btn-add-trx-item').addEventListener('click', () => {
       const prdId = document.getElementById('trx-produk').value;
-      const qty = Math.max(1, parseInt(document.getElementById('trx-qty').value || '1', 10));
-
+      const qty = parseInt(document.getElementById('trx-qty').value, 10);
       const prd = state.produk.find((p) => p.id === prdId);
-      if (!prd) return;
 
-      if (prd.stok < qty) {
-        showToast(`Stok ${prd.nama} tidak mencukupi (tersisa ${prd.stok} ${prd.satuan}).`, 'error');
+      if (!prd) {
+        showToast('Pilih produk yang masih tersedia.', 'error');
+        return;
+      }
+      if (!Number.isInteger(qty) || qty < 1) {
+        showToast('Jumlah beli minimal 1.', 'error');
         return;
       }
 
-      const subtotal = prd.harga * qty;
-      prd.stok -= qty;
-      state.omzetHariIni += subtotal;
+      const existing = trxCart.find((item) => item.id === prdId);
+      const qtyInCart = existing ? existing.qty : 0;
+      if (qtyInCart + qty > prd.stok) {
+        showToast(`Stok ${prd.nama} tidak mencukupi. Stok tersedia ${prd.stok - qtyInCart} ${prd.satuan}.`, 'error');
+        return;
+      }
+
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        trxCart.push({ id: prd.id, nama: prd.nama, harga: prd.harga, qty, satuan: prd.satuan });
+      }
+
+      document.getElementById('trx-qty').value = 1;
+      refreshTrxProductOptions();
+      renderTrxCart();
+      showToast(`${prd.nama} ditambahkan ke daftar belanja.`);
+    });
+
+    document.getElementById('trx-cart-items').addEventListener('click', (e) => {
+      const removeButton = e.target.closest('[data-remove-trx-item]');
+      if (!removeButton) return;
+      trxCart = trxCart.filter((item) => item.id !== removeButton.dataset.removeTrxItem);
+      refreshTrxProductOptions();
+      renderTrxCart();
+    });
+
+    document.getElementById('form-transaksi').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!trxCart.length) {
+        showToast('Tambahkan minimal satu produk sebelum menyimpan transaksi.', 'error');
+        return;
+      }
+
+      // Validasi seluruh item lebih dahulu agar tidak ada stok yang terpotong sebagian.
+      for (const item of trxCart) {
+        const prd = state.produk.find((p) => p.id === item.id);
+        if (!prd || prd.stok < item.qty) {
+          showToast(`Stok ${item.nama} tidak mencukupi. Silakan periksa kembali daftar belanja.`, 'error');
+          return;
+        }
+      }
+
+      const plgId = document.getElementById('trx-pelanggan').value;
+      const totalTransaksi = trxCart.reduce((sum, item) => sum + item.harga * item.qty, 0);
+
+      trxCart.forEach((item) => {
+        const prd = state.produk.find((p) => p.id === item.id);
+        prd.stok -= item.qty;
+        state.belanjaTerbaru.unshift({
+          produk: item.nama,
+          harga: item.harga,
+          qty: item.qty,
+          total: item.harga * item.qty,
+        });
+      });
+
+      state.omzetHariIni += totalTransaksi;
       state.totalTransaksi += 1;
 
       if (plgId) {
@@ -1130,17 +1231,11 @@
         if (plg) plg.kunjungan += 1;
       }
 
-      state.belanjaTerbaru.unshift({
-        produk: prd.nama,
-        harga: prd.harga,
-        qty: qty,
-        total: subtotal,
-      });
-      if (state.belanjaTerbaru.length > 6) state.belanjaTerbaru.pop();
-
+      state.belanjaTerbaru = state.belanjaTerbaru.slice(0, 6);
+      trxCart = [];
       closeModal('modal-transaksi');
       renderAll();
-      showToast(`Transaksi ${formatRupiah(subtotal)} tersimpan & stok otomatis berkurang!`);
+      showToast(`Transaksi ${formatRupiah(totalTransaksi)} berhasil disimpan! Stok seluruh produk otomatis berkurang.`);
     });
 
     // -----------------------------------------------------------------------
